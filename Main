@@ -1,0 +1,125 @@
+<#定期的------------------------------------------------------------------------------------------------------------------------------------------------------
+using { /Fortnite.com/Devices }
+using { /Verse.org/Simulation }
+using { /UnrealEngine.com/Temporary/Diagnostics }
+ 
+countdown_device := class(creative_device):
+    @editable
+    Trigger : trigger_device = trigger_device{}
+
+    # 正確なエポック秒を直接指定（2025-08-09 13:00:00 JST）
+    StartTime : float = 1754668800.0
+    
+    # 終了時刻（2025-08-11 22:00:10 JST）
+    EndTime : float = 1754917210.0
+
+    # 3時間ごとにトリガー（テスト用）
+    IntervalSeconds : float = 10800.0
+
+    OnBegin<override>()<suspends>:void=
+        CurrentTime := GetSecondsSinceEpoch()
+
+        # 終了時刻をチェック
+        if (CurrentTime >= EndTime):
+            Print("Event has ended.")
+            return
+        Print("Event is active.")
+        loop:
+            CurrentTimes := GetSecondsSinceEpoch()
+            
+            # 毎回終了時刻をチェック
+            if (CurrentTimes >= EndTime):
+                Print("Event ended during execution.")
+                break
+            ElapsedTime := CurrentTimes - StartTime
+
+            # デバッグ用ログ出力
+            Print("=== Debug Info ===")
+            Print("Current Time: {CurrentTimes}")
+            Print("Start Time: {StartTime}")
+            Print("End Time: {EndTime}")
+            Print("Elapsed Time: {ElapsedTime}")
+
+            if (ElapsedTime < 0.0):
+                # 開始時刻前は待機
+                Print("Before start time, waiting {-ElapsedTime} seconds...")
+                Sleep(-ElapsedTime)
+            else:
+                # 開始時刻以降の処理
+                TimeToNextTrigger := ModFloat(ElapsedTime, IntervalSeconds)
+                RemainingTime := IntervalSeconds - TimeToNextTrigger
+                
+                Print("Time to Next Trigger: {TimeToNextTrigger}")
+                Print("Remaining Time: {RemainingTime}")
+                
+                if (RemainingTime > 0.0):
+                    Print("Waiting {RemainingTime} seconds until next trigger...")
+                    Sleep(RemainingTime)
+                
+                # 再度終了時刻をチェック（Sleep後）
+                CurrentTimeAfterSleep := GetSecondsSinceEpoch()
+                if (CurrentTimeAfterSleep >= EndTime):
+                    Print("Event ended during sleep. Stopping trigger.")
+                    break
+
+                # トリガー実行
+                Players := GetPlayspace().GetPlayers()             
+                if (Players.Length > 0):
+                    if (Agent := Players[0]):
+                        Trigger.Trigger(Agent)
+                        Print("Trigger activated successfully!")
+                    else:
+                        Print("Failed to get valid agent from player")
+
+                # 次のインターバルまで少し待機
+                Sleep(1.0)
+ 
+    # float用のMod関数
+    ModFloat(X:float, Y:float):float=
+        if (Y = 0.0):
+            return X
+        if (Q := Floor[X / Y]):
+            return X - (Q * 1.0 * Y)
+        return X#>
+#一度だけ
+<#using { /Fortnite.com/Devices }
+using { /Verse.org/Simulation }
+using { /UnrealEngine.com/Temporary/Diagnostics }
+ 
+countdown_device := class(creative_device):
+    @editable
+    Trigger : trigger_device = trigger_device{}
+ 
+    # トリガー時刻（エポック秒）
+    TriggerTime : float = 1755421200.0 # 2025-08-13 07:00:00 JST
+ 
+    # イベント終了時刻（エポック秒）
+    EndTime : float = 1755423000.0 # 2025-08-13 07:30:00 JST
+ 
+    # トリガー時刻からこの秒数以内だけ発動可能（プラス誤差）
+    ToleranceSeconds : float = 300.0 # 5分間
+ 
+    # トリガー発動フラグ
+    var Triggered : logic = false
+ 
+    OnBegin<override>()<suspends>:void=
+        loop:
+            CurrentTime := GetSecondsSinceEpoch()
+ 
+            # 1. イベント終了時刻チェック（安全：これ以降は絶対に何もしない）
+            if (CurrentTime >= EndTime):
+                Print("Event has ended. Exiting loop.")
+                break
+ 
+            # 2. トリガー時刻を過ぎてから、プラス誤差範囲のみ判定＆未発動なら1回だけトリガー
+            TimeDiff := CurrentTime - TriggerTime
+            if (TimeDiff >= 0.0 and TimeDiff <= ToleranceSeconds and not Triggered?):
+                Players := GetPlayspace().GetPlayers()
+                if (Players.Length > 0 , Agent := Players[0]):
+                    Trigger.Trigger(Agent)
+                    Print("Trigger activated for time {TriggerTime}!")
+                    set Triggered = true
+                    break # 3. 発動したら即座にループ終了
+ 
+            # 4. 1秒ごとに判定（ループが残っている場合のみ）
+            Sleep(1.0)#>
